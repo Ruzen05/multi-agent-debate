@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Agent Debate Arena</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #121931;
+      --surface-2: #182240;
+      --border: #26335c;
+      --text: #e6ecff;
+      --muted: #94a3b8;
+      --pro: #22d3ee;
+      --pro-bg: rgba(34, 211, 238, 0.08);
+      --opp: #f472b6;
+      --opp-bg: rgba(244, 114, 182, 0.08);
+      --judge: #fbbf24;
+      --judge-bg: rgba(251, 191, 36, 0.08);
+      --accent: #6366f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #172042 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 16, 32, 0.85);
+      backdrop-filter: blur(10px);
+      padding: 16px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      background: linear-gradient(135deg, var(--pro), var(--accent));
+      color: #091022;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      letter-spacing: 0.04em;
+    }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .layout {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 24px;
+    }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 15px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    textarea, input, select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    textarea:focus, input:focus, select:focus { border-color: var(--accent); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button {
+      background: linear-gradient(135deg, var(--accent), #7c3aed);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.94; transform: translateY(-1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    .btn-secondary {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 460px;
+      overflow-y: auto;
+    }
+    .history-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .history-item:hover, .history-item.active { border-color: var(--pro); }
+    .history-topic { font-size: 13px; font-weight: 600; margin-bottom: 6px; line-height: 1.35; }
+    .history-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .pill-pro { background: var(--pro-bg); color: var(--pro); border: 1px solid rgba(34,211,238,0.3); }
+    .pill-opp { background: var(--opp-bg); color: var(--opp); border: 1px solid rgba(244,114,182,0.3); }
+    .pill-draw { background: var(--judge-bg); color: var(--judge); border: 1px solid rgba(251,191,36,0.3); }
+    .arena-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .arena-title { margin: 0; font-size: 22px; line-height: 1.3; }
+    .arena-sub { color: var(--muted); font-size: 13px; margin-top: 6px; }
+    .verdict-card {
+      background: linear-gradient(180deg, rgba(251, 191, 36, 0.08), var(--surface-2));
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 14px 0;
+    }
+    @media (max-width: 720px) {
+      .score-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .score-box {
+      background: rgba(11, 16, 32, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .score-label { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .score-vals {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .turns-feed { display: flex; flex-direction: column; gap: 14px; }
+    .turn-card {
+      border-radius: 12px;
+      padding: 15px 17px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .turn-card.proponent {
+      border-left: 4px solid var(--pro);
+      background: linear-gradient(90deg, var(--pro-bg), var(--surface-2) 30%);
+    }
+    .turn-card.opponent {
+      border-left: 4px solid var(--opp);
+      background: linear-gradient(90deg, var(--opp-bg), var(--surface-2) 30%);
+    }
+    .turn-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+    .turn-body {
+      white-space: pre-wrap;
+      line-height: 1.55;
+      font-size: 14px;
+      color: #dbe4ff;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 64px 20px;
+      color: var(--muted);
+    }
+    .status-msg { font-size: 13px; color: var(--pro); margin-top: 8px; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-badge">ARENA</span>
+      <div>
+        <h1>Multi-Agent Debate Arena</h1>
+        <p>Proponent vs. Opponent &middot; Multi-Round Rebuttals &middot; Rubric Judge</p>
+      </div>
+    </div>
+    <div id="healthBadge" class="pill pill-pro">Ready</div>
+  </header>
+
+  <main class="layout">
+    <aside style="display: flex; flex-direction: column; gap: 20px;">
+      <section class="card">
+        <h2>Launch New Debate</h2>
+        <form id="debateForm">
+          <label for="topic">Debate Motion / Topic</label>
+          <textarea id="topic" rows="3" required placeholder="e.g. Frontier AI weights above 10^26 FLOP should require open safety audits"></textarea>
+
+          <div class="grid-2">
+            <div>
+              <label for="rounds">Rebuttal Rounds</label>
+              <select id="rounds">
+                <option value="1">1 Round</option>
+                <option value="2">2 Rounds</option>
+                <option value="3" selected>3 Rounds</option>
+                <option value="4">4 Rounds</option>
+                <option value="5">5 Rounds</option>
+              </select>
+            </div>
+            <div>
+              <label for="proProvider">Proponent Provider</label>
+              <select id="proProvider">
+                <option value="">Default (env)</option>
+                <option value="simulator">Simulator</option>
+                <option value="ollama">Ollama</option>
+                <option value="gemini">Gemini</option>
+                <option value="openai">OpenAI</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label for="oppProvider">Opponent Provider</label>
+              <select id="oppProvider">
+                <option value="">Default (env)</option>
+                <option value="simulator">Simulator</option>
+                <option value="ollama">Ollama</option>
+                <option value="gemini">Gemini</option>
+                <option value="openai">OpenAI</option>
+              </select>
+            </div>
+            <div>
+              <label for="judgeProvider">Judge Provider</label>
+              <select id="judgeProvider">
+                <option value="">Default (env)</option>
+                <option value="simulator">Simulator</option>
+                <option value="ollama">Ollama</option>
+                <option value="gemini">Gemini</option>
+                <option value="openai">OpenAI</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" id="runBtn" style="width: 100%;">Start Multi-Agent Debate</button>
+          <div id="statusMsg" class="status-msg"></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h2 style="margin:0;">Recent Debates</h2>
+          <button type="button" class="btn-secondary" onclick="loadHistory()">Refresh</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </section>
+    </aside>
+
+    <section class="card" id="arenaPane">
+      <div class="empty-state">
+        <h3 style="color: var(--text); margin-bottom: 8px;">No Debate Selected</h3>
+        <p>Launch a new debate from the left panel or select a recorded session to inspect every opening, rebuttal, closing argument, and judge rubric scorecard.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let activeDebateId = null;
+
+    function esc(text) {
+      const div = document.createElement("div");
+      div.textContent = text ?? "";
+      return div.innerHTML;
+    }
+
+    function winnerPill(winner) {
+      if (winner === "proponent") return '<span class="pill pill-pro">Proponent Wins</span>';
+      if (winner === "opponent") return '<span class="pill pill-opp">Opponent Wins</span>';
+      return '<span class="pill pill-draw">Draw</span>';
+    }
+
+    async function loadHistory() {
+      const res = await fetch("/api/debates?limit=30");
+      const data = await res.json();
+      const container = document.getElementById("historyList");
+      if (!data.debates || data.debates.length === 0) {
+        container.innerHTML = '<div style="color:var(--muted);font-size:13px;">No debates saved yet.</div>';
+        return;
+      }
+      container.innerHTML = data.debates.map(bundle => {
+        const d = bundle.debate;
+        const v = bundle.verdict;
+        const active = d.id === activeDebateId ? "active" : "";
+        const score = v ? `${v.proponent_total} vs ${v.opponent_total}` : d.status;
+        return `
+          <div class="history-item ${active}" onclick="selectDebate('${esc(d.id)}')">
+            <div class="history-topic">${esc(d.topic)}</div>
+            <div class="history-meta">
+              <span>${d.rounds}R &middot; ${esc(score)}</span>
+              ${v ? winnerPill(v.winner) : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function selectDebate(id) {
+      const res = await fetch(`/api/debates/${encodeURIComponent(id)}`);
+      if (!res.ok) return;
+      const bundle = await res.json();
+      activeDebateId = bundle.debate.id;
+      renderDebate(bundle);
+      loadHistory();
+    }
+
+    function renderDebate(bundle) {
+      const d = bundle.debate;
+      const v = bundle.verdict;
+      const pane = document.getElementById("arenaPane");
+
+      let verdictHtml = "";
+      if (v) {
+        const ps = v.proponent_scores;
+        const os = v.opponent_scores;
+        const turning = (v.key_turning_points || []).map(pt => `<li>${esc(pt)}</li>`).join("");
+        verdictHtml = `
+          <div class="verdict-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <div>
+                <div style="font-size:12px; color:var(--judge); font-weight:700; text-transform:uppercase; letter-spacing:0.06em;">
+                  Judge Rubric Verdict &middot; ${esc(v.provider)}/${esc(v.model)}
+                </div>
+                <div style="font-size:20px; font-weight:800; margin-top:4px;">
+                  Proponent ${v.proponent_total}/40 &nbsp;vs&nbsp; Opponent ${v.opponent_total}/40
+                </div>
+              </div>
+              ${winnerPill(v.winner)}
+            </div>
+
+            <div class="score-grid">
+              <div class="score-box">
+                <div class="score-label">Logic</div>
+                <div class="score-vals">
+                  <span style="color:var(--pro)">${ps.logic}/10</span>
+                  <span style="color:var(--opp)">${os.logic}/10</span>
+                </div>
+              </div>
+              <div class="score-box">
+                <div class="score-label">Evidence</div>
+                <div class="score-vals">
+                  <span style="color:var(--pro)">${ps.evidence}/10</span>
+                  <span style="color:var(--opp)">${os.evidence}/10</span>
+                </div>
+              </div>
+              <div class="score-box">
+                <div class="score-label">Rebuttal</div>
+                <div class="score-vals">
+                  <span style="color:var(--pro)">${ps.rebuttal_strength}/10</span>
+                  <span style="color:var(--opp)">${os.rebuttal_strength}/10</span>
+                </div>
+              </div>
+              <div class="score-box">
+                <div class="score-label">Clarity</div>
+                <div class="score-vals">
+                  <span style="color:var(--pro)">${ps.clarity}/10</span>
+                  <span style="color:var(--opp)">${os.clarity}/10</span>
+                </div>
+              </div>
+            </div>
+
+            <p style="margin:8px 0; font-size:14px;"><strong>Summary:</strong> ${esc(v.summary)}</p>
+            <p style="margin:8px 0; font-size:13px; color:#cbd5e1;"><strong>Reasoning:</strong> ${esc(v.reasoning)}</p>
+            ${turning ? `<ul style="margin:8px 0 0 18px; font-size:13px; color:#cbd5e1;">${turning}</ul>` : ""}
+          </div>
+        `;
+      }
+
+      const turnsHtml = (bundle.turns || []).map(t => {
+        const phaseLabel = t.phase === "rebuttal" ? `Rebuttal Round ${t.round_number}` : t.phase;
+        const badge = t.speaker === "proponent"
+          ? '<span class="pill pill-pro">Proponent</span>'
+          : '<span class="pill pill-opp">Opponent</span>';
+        return `
+          <article class="turn-card ${esc(t.speaker)}">
+            <div class="turn-head">
+              <div>${badge} <strong style="margin-left:8px; text-transform:uppercase;">${esc(phaseLabel)}</strong></div>
+              <span style="color:var(--muted);">${esc(t.provider)}/${esc(t.model)} &middot; ${t.latency_ms} ms</span>
+            </div>
+            <div class="turn-body">${esc(t.content)}</div>
+          </article>
+        `;
+      }).join("");
+
+      pane.innerHTML = `
+        <div class="arena-header">
+          <div>
+            <h2 class="arena-title">${esc(d.topic)}</h2>
+            <div class="arena-sub">
+              ID: <code>${esc(d.id)}</code> &middot; ${d.rounds} Rebuttal Rounds &middot;
+              Proponent: ${esc(d.proponent_provider)}/${esc(d.proponent_model)} &middot;
+              Opponent: ${esc(d.opponent_provider)}/${esc(d.opponent_model)}
+            </div>
+          </div>
+          <a href="/api/debates/${encodeURIComponent(d.id)}/export.md" download style="text-decoration:none;">
+            <button type="button" class="btn-secondary">Export .md</button>
+          </a>
+        </div>
+        ${verdictHtml}
+        <div class="turns-feed">${turnsHtml}</div>
+      `;
+    }
+
+    document.getElementById("debateForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("runBtn");
+      const statusMsg = document.getElementById("statusMsg");
+      btn.disabled = true;
+      statusMsg.textContent = "Orchestrating multi-round debate & judge adjudication...";
+
+      const payload = {
+        topic: document.getElementById("topic").value.trim(),
+        rounds: parseInt(document.getElementById("rounds").value, 10),
+        proponent_provider: document.getElementById("proProvider").value || null,
+        opponent_provider: document.getElementById("oppProvider").value || null,
+        judge_provider: document.getElementById("judgeProvider").value || null,
+      };
+
+      try {
+        const res = await fetch("/api/debates", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          statusMsg.textContent = data.detail || "Failed to run debate.";
+        } else {
+          activeDebateId = data.debate.id;
+          renderDebate(data);
+          await loadHistory();
+          statusMsg.textContent = `Completed debate ${data.debate.id}.`;
+        }
+      } catch (err) {
+        statusMsg.textContent = "Network error while running debate.";
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    loadHistory();
+  </script>
+</body>
+</html>
